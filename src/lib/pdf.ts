@@ -6,8 +6,11 @@ export async function extractTextFromPdf(
 ): Promise<{ text: string; numPages: number }> {
   const pdfjs = await import("pdfjs-dist");
 
-  // Worker desde CDN oficial coincidente con la versión instalada
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+  // Worker empaquetado localmente con Next.js (no depende de CDN externo ni unpkg)
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+    "pdfjs-dist/build/pdf.worker.min.mjs",
+    import.meta.url
+  ).toString();
 
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjs.getDocument({ data: arrayBuffer });
