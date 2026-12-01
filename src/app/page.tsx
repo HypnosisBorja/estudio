@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   FileUp,
@@ -31,6 +31,8 @@ export default function HomePage() {
     chars: number;
   } | null>(null);
   const [readingPdf, setReadingPdf] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [questionCount, setQuestionCount] = useState(15);
 
   const [step, setStep] = useState<PipelineStep>(0);
@@ -238,7 +240,13 @@ export default function HomePage() {
             <div className="mb-5 flex gap-2">
               <button
                 type="button"
-                onClick={() => setInputMode("pdf")}
+                onClick={() => {
+                  if (inputMode === "pdf") {
+                    fileInputRef.current?.click();
+                  } else {
+                    setInputMode("pdf");
+                  }
+                }}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   inputMode === "pdf"
                     ? "bg-slate-900 text-white"
@@ -278,26 +286,61 @@ export default function HomePage() {
 
             {/* Zona PDF o Textarea */}
             {inputMode === "pdf" ? (
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center transition hover:border-indigo-400 hover:bg-indigo-50/30">
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(false);
+                  if (isBusy) return;
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    if (
+                      file.type === "application/pdf" ||
+                      file.name.toLowerCase().endsWith(".pdf")
+                    ) {
+                      handlePdfUpload(file);
+                    } else {
+                      setError("Por favor, sube un archivo en formato PDF (.pdf).");
+                    }
+                  }
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${
+                  isDragging
+                    ? "border-indigo-500 bg-indigo-50/70"
+                    : "border-slate-300 bg-slate-50/70 hover:border-indigo-400 hover:bg-indigo-50/30"
+                }`}
+              >
                 <FileUp className="mb-3 h-9 w-9 text-indigo-500" />
                 <span className="text-sm font-semibold text-slate-800">
                   {readingPdf
                     ? readingPdf
                     : pdfMeta
                     ? `${pdfMeta.name} (${pdfMeta.pages} págs · ${pdfMeta.chars.toLocaleString()} caracteres)`
-                    : "Haz clic aquí para elegir un archivo PDF"}
+                    : "Haz clic aquí o arrastra un archivo PDF"}
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
                   El PDF se lee en tu navegador (hasta ~40 páginas de texto)
                 </span>
                 <input
+                  ref={fileInputRef}
                   type="file"
-                  accept="application/pdf"
+                  accept=".pdf,application/pdf"
                   disabled={isBusy}
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) handlePdfUpload(file);
+                    e.target.value = "";
                   }}
                 />
               </label>
